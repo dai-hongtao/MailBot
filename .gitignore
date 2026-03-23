@@ -1,6 +1,9 @@
 # Local config and secrets
 /config.py
-/secrets/
+/secrets/*
+!/secrets/.gitkeep
+!/secrets/README.md
+!/secrets/*.example.json
 
 # Runtime data
 /data/

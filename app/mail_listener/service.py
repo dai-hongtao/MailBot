@@ -18,7 +18,12 @@ class IdleListener:
     def __init__(self, pipeline: ProcessingPipeline):
         self.pipeline = pipeline
 
-    def listen_forever(self, preflight: dict[tuple[str, str], tuple[bool, str]] | None = None) -> None:
+    def listen_forever(
+        self,
+        preflight: dict[tuple[str, str], tuple[bool, str]] | None = None,
+        *,
+        notify_enabled: bool = True,
+    ) -> None:
         threads = []
         logger.info("Listener start accounts=%s", len(self.pipeline.settings.accounts))
         for account in self.pipeline.settings.accounts:
@@ -33,7 +38,7 @@ class IdleListener:
                 logger.info("Listener spawn account=%s provider=%s mailbox=%s", account.name, account.provider, mailbox)
                 thread = threading.Thread(
                     target=target,
-                    args=(account, mailbox),
+                    args=(account, mailbox, notify_enabled),
                     daemon=True,
                 )
                 thread.start()
@@ -42,7 +47,7 @@ class IdleListener:
         for thread in threads:
             thread.join()
 
-    def _listen_imap_account(self, account: AccountSettings, mailbox: str) -> None:
+    def _listen_imap_account(self, account: AccountSettings, mailbox: str, notify_enabled: bool) -> None:
         client = ImapClient(account)
         idle_reset_seconds = max(1, self.pipeline.settings.idle_reset_minutes) * 60
         fetch_limit = max(1, self.pipeline.settings.live_fetch_limit)
@@ -56,7 +61,7 @@ class IdleListener:
                 if status != "OK":
                     raise RuntimeError(f"无法打开邮箱 {mailbox}")
 
-                self._fetch_missed_messages(client, account, mailbox, fetch_limit, state_key)
+                self._fetch_missed_messages(client, account, mailbox, fetch_limit, state_key, notify_enabled)
 
                 tag = mail._new_tag()
                 mail.send(f"{tag} IDLE\r\n".encode())
@@ -91,7 +96,7 @@ class IdleListener:
                     mail.send(b"DONE\r\n")
                     mail.readline()
 
-                    self._fetch_missed_messages(client, account, mailbox, fetch_limit, state_key)
+                    self._fetch_missed_messages(client, account, mailbox, fetch_limit, state_key, notify_enabled)
 
                     tag = mail._new_tag()
                     mail.send(f"{tag} IDLE\r\n".encode())
@@ -116,6 +121,7 @@ class IdleListener:
         mailbox: str,
         limit: int,
         state_key: str,
+        notify_enabled: bool,
     ) -> None:
         last_uid = self.pipeline.db.get_sync_state(state_key)
         logger.info(
@@ -135,12 +141,12 @@ class IdleListener:
                 mailbox=mailbox,
                 uidvalidity=item["uidvalidity"],
                 uid=item["uid"],
-                notify_enabled=True,
+                notify_enabled=notify_enabled,
             )
         if latest_uid:
             self.pipeline.db.set_sync_state(state_key, latest_uid)
 
-    def _listen_gmail_account(self, account: AccountSettings, mailbox: str) -> None:
+    def _listen_gmail_account(self, account: AccountSettings, mailbox: str, notify_enabled: bool) -> None:
         client = GmailApiClient(account)
         fetch_limit = max(1, self.pipeline.settings.live_fetch_limit)
         poll_seconds = max(5, account.poll_interval_seconds)
@@ -160,7 +166,7 @@ class IdleListener:
                             mailbox=mailbox,
                             uidvalidity=item["uidvalidity"],
                             uid=item["uid"],
-                            notify_enabled=True,
+                            notify_enabled=notify_enabled,
                         )
                         if item.get("history_id"):
                             history_id = str(item["history_id"])
@@ -184,7 +190,7 @@ class IdleListener:
                             mailbox=mailbox,
                             uidvalidity=item["uidvalidity"],
                             uid=item["uid"],
-                            notify_enabled=True,
+                            notify_enabled=notify_enabled,
                         )
 
                     if latest_history_id:

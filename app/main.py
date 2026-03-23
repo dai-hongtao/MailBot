@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import threading
+import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from app.agent_beta.interfaces import QueryService
 from app.llm.runtime import load_model
@@ -117,6 +121,22 @@ def command_listen(_: argparse.Namespace) -> None:
     listener.listen_forever(preflight=check_accounts(pipeline.settings.accounts))
 
 
+def command_run(args: argparse.Namespace) -> None:
+    pipeline = ProcessingPipeline()
+    logger.info("Run command start no_send=%s", args.no_send)
+    preflight = check_accounts(pipeline.settings.accounts)
+
+    digest_thread = threading.Thread(
+        target=_run_digest_loop,
+        args=(pipeline, not args.no_send),
+        daemon=True,
+    )
+    digest_thread.start()
+
+    listener = IdleListener(pipeline)
+    listener.listen_forever(preflight=preflight, notify_enabled=not args.no_send)
+
+
 def command_gmail_auth(args: argparse.Namespace) -> None:
     pipeline = ProcessingPipeline()
     account = next(
@@ -161,6 +181,34 @@ def command_lm_load(args: argparse.Namespace) -> None:
     )
 
 
+def _run_digest_loop(pipeline: ProcessingPipeline, notify_enabled: bool) -> None:
+    timezone_name = pipeline.settings.timezone or "Asia/Shanghai"
+    zone = ZoneInfo(timezone_name)
+    last_run_key = ""
+    logger.info(
+        "Digest loop start timezone=%s schedule=%02d:%02d notify_enabled=%s",
+        timezone_name,
+        pipeline.settings.digest_hour,
+        pipeline.settings.digest_minute,
+        notify_enabled,
+    )
+    while True:
+        now = datetime.now(zone)
+        run_key = now.strftime("%Y-%m-%d")
+        if (
+            now.hour == pipeline.settings.digest_hour
+            and now.minute == pipeline.settings.digest_minute
+            and run_key != last_run_key
+        ):
+            try:
+                logger.info("Digest loop trigger date=%s", run_key)
+                pipeline.build_and_send_digest(notify_enabled=notify_enabled)
+                last_run_key = run_key
+            except Exception as exc:
+                logger.warning("Digest loop failed date=%s error=%s", run_key, exc)
+        time.sleep(20)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="MailBot CLI")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -183,6 +231,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     listen_parser = subparsers.add_parser("listen", help="使用 IMAP IDLE 长连接监听")
     listen_parser.set_defaults(func=command_listen)
+
+    run_parser = subparsers.add_parser("run", help="持续监听并按配置时间自动发送日报")
+    run_parser.add_argument("--no-send", action="store_true")
+    run_parser.set_defaults(func=command_run)
 
     gmail_auth_parser = subparsers.add_parser("gmail-auth", help="为 Gmail API 账号完成 OAuth 登录")
     gmail_auth_parser.add_argument("--account", required=True, help="config.py 里的账号 name")

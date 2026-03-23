@@ -44,6 +44,12 @@
 ./venv/bin/python -m app.main listen
 ```
 
+持续监听并按配置时间自动发送日报：
+
+```bash
+./venv/bin/python -m app.main run
+```
+
 ## Gmail 代理
 
 如果 Gmail API 需要走本地代理，可以在 `config.py` 里配置：
@@ -61,6 +67,33 @@ GMAIL_ALL_PROXY = "socks5://127.0.0.1:1080"
 
 ```bash
 ./venv/bin/pip install PySocks
+```
+
+## Docker
+
+1. 复制示例配置：
+
+```bash
+cp config-example.py config.py
+```
+
+2. 把真实凭据放进 `secrets/`：
+
+- `secrets/google_oauth_client.json`
+- `secrets/<你的_gmail_token>.json`
+
+3. 编辑 `config.py`。
+
+4. 启动：
+
+```bash
+docker compose up --build -d
+```
+
+容器默认执行的是单进程入口：
+
+```bash
+python -m app.main run
 ```
 
 ## 当前实现范围

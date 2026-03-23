@@ -1,0 +1,10 @@
+services:
+  mailbot:
+    build: .
+    command: python -m app.main run
+    restart: unless-stopped
+    volumes:
+      - ./config.py:/app/config.py
+      - ./secrets:/app/secrets
+      - ./data:/app/data
+      - ./storage:/app/storage
