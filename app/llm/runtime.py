@@ -14,7 +14,6 @@ from app.types import AppSettings
 
 logger = get_logger("mailbot.lm_runtime")
 _ENSURED_MODELS: dict[tuple[str, int], float] = {}
-_ENSURE_TTL_SECONDS = 300.0
 _ENSURE_LOCK = threading.Lock()
 
 
@@ -57,10 +56,8 @@ def ensure_model_loaded(settings: AppSettings, model: str | None = None) -> None
         return
 
     cache_key = (target_model, settings.lm_studio_load_context_length)
-    now = time.monotonic()
     with _ENSURE_LOCK:
-        last_loaded_at = _ENSURED_MODELS.get(cache_key, 0.0)
-        if now - last_loaded_at < _ENSURE_TTL_SECONDS:
+        if cache_key in _ENSURED_MODELS:
             return
 
         if _loaded_model_matches_via_lms(settings, model=target_model):
@@ -77,6 +74,16 @@ def ensure_model_loaded(settings: AppSettings, model: str | None = None) -> None
             _ENSURED_MODELS[cache_key] = time.monotonic()
         except requests.RequestException as exc:
             logger.warning("LM runtime auto-load skipped model=%s error=%s", target_model, exc)
+
+
+def invalidate_loaded_model(settings: AppSettings, model: str | None = None) -> None:
+    target_model = (model or settings.lm_studio_model).strip()
+    if not target_model:
+        return
+    cache_key = (target_model, settings.lm_studio_load_context_length)
+    with _ENSURE_LOCK:
+        _ENSURED_MODELS.pop(cache_key, None)
+    logger.info("LM runtime invalidated model=%s context_length=%s", target_model, settings.lm_studio_load_context_length)
 
 
 def _loaded_model_matches_via_lms(settings: AppSettings, *, model: str) -> bool:

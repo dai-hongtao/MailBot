@@ -7,9 +7,9 @@ DEFAULT_MAILBOXES = ["INBOX"]
 DEFAULT_POLL_INTERVAL_SECONDS = 60
 
 GMAIL_PROXY_ENABLED = False
-GMAIL_HTTP_PROXY = "http://127.0.0.1:1087"
-GMAIL_HTTPS_PROXY = "http://127.0.0.1:1087"
-GMAIL_ALL_PROXY = "socks5://127.0.0.1:1080"
+GMAIL_HTTP_PROXY = "http://host.docker.internal:1087"
+GMAIL_HTTPS_PROXY = "http://host.docker.internal:1087"
+GMAIL_ALL_PROXY = "socks5://host.docker.internal:1080"
 
 # 多邮箱、多 IMAP 服务器配置示例：
 ACCOUNTS = [
@@ -34,15 +34,15 @@ ACCOUNTS = [
         "gmail_user_id": "me",
         # 可选：也可在账号级别覆盖全局 GMAIL_* 代理配置
         # "gmail_proxy_enabled": True,
-        # "gmail_https_proxy": "http://127.0.0.1:1087",
-        # "gmail_all_proxy": "socks5://127.0.0.1:1080",
+        # "gmail_https_proxy": "http://host.docker.internal:1087",
+        # "gmail_all_proxy": "socks5://host.docker.internal:1080",
         "poll_interval_seconds": 60,
         "enabled": True,
     },
 ]
 
 
-LM_STUDIO_BASE_URL = "http://127.0.0.1:1234/v1"
+LM_STUDIO_BASE_URL = "http://host.docker.internal:1234/v1"
 LM_STUDIO_MODEL = "qwen3.5-35b-a3b"
 LM_STUDIO_MODEL_FALLBACKS = [
     # "qwen3.5-35b-a3b-heretic-mlx",

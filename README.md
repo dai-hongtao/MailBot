@@ -51,9 +51,9 @@
 
 ```python
 GMAIL_PROXY_ENABLED = False
-GMAIL_HTTP_PROXY = "http://127.0.0.1:1087"
-GMAIL_HTTPS_PROXY = "http://127.0.0.1:1087"
-GMAIL_ALL_PROXY = "socks5://127.0.0.1:1080"
+GMAIL_HTTP_PROXY = "http://host.docker.internal:1087"
+GMAIL_HTTPS_PROXY = "http://host.docker.internal:1087"
+GMAIL_ALL_PROXY = "socks5://host.docker.internal:1080"
 ```
 
 启用后，Gmail 账号会按 `gmail_https_proxy -> gmail_all_proxy -> gmail_http_proxy` 的优先级选择代理；也可以在单个 Gmail 账号配置里用同名字段覆盖全局值。
@@ -79,6 +79,15 @@ cp config-example.py config.py
 
 3. 编辑 `config.py`。
 
+如果 LM Studio 和代理都跑在宿主机上，Docker 里请使用：
+
+```python
+LM_STUDIO_BASE_URL = "http://host.docker.internal:1234/v1"
+GMAIL_HTTP_PROXY = "http://host.docker.internal:1087"
+GMAIL_HTTPS_PROXY = "http://host.docker.internal:1087"
+GMAIL_ALL_PROXY = "socks5://host.docker.internal:1080"
+```
+
 4. 启动：
 
 ```bash
@@ -90,5 +99,4 @@ docker compose up --build -d
 ```bash
 python -m app.main run
 ```
-
 

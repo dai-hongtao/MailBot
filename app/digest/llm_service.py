@@ -9,7 +9,7 @@ import requests
 from app.llm.http_client import request_with_local_bypass
 from app.llm.model_cache import mark_model_failed, mark_model_healthy, resolve_candidate_models
 from app.llm.output_cleaner import strip_model_meta_output
-from app.llm.runtime import ensure_model_loaded
+from app.llm.runtime import ensure_model_loaded, invalidate_loaded_model
 from app.logging_utils import get_logger
 from app.types import AppSettings
 
@@ -110,6 +110,7 @@ class DigestLLMService:
                 body = response.json()
             except requests.RequestException as exc:
                 logger.warning("Digest LLM request failed model=%s error=%s", model, exc)
+                invalidate_loaded_model(self.settings, model=model)
                 mark_model_failed(model)
                 continue
             except ValueError as exc:
@@ -130,7 +131,10 @@ class DigestLLMService:
                     error_message or "unknown",
                 )
                 if "channel error" in error_message.lower():
+                    invalidate_loaded_model(self.settings, model=model)
                     mark_model_failed(model)
+                if "model has crashed" in error_message.lower():
+                    invalidate_loaded_model(self.settings, model=model)
                 continue
 
             content = (

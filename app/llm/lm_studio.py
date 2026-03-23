@@ -8,7 +8,7 @@ import requests
 
 from app.llm.http_client import request_with_local_bypass
 from app.llm.model_cache import mark_model_failed, mark_model_healthy, resolve_candidate_models
-from app.llm.runtime import ensure_model_loaded
+from app.llm.runtime import ensure_model_loaded, invalidate_loaded_model
 from app.logging_utils import get_logger
 from app.types import AppSettings, AttachmentRecord, ClassificationResult, CleanedEmail
 
@@ -338,6 +338,7 @@ class LMStudioClient:
                 body = response.json()
             except requests.RequestException as exc:
                 logger.warning("LLM request failed model=%s error=%s", model, exc)
+                invalidate_loaded_model(self.settings, model=model)
                 mark_model_failed(model)
                 continue
             except ValueError as exc:
@@ -365,7 +366,10 @@ class LMStudioClient:
                         self.settings.lm_studio_load_context_length,
                     )
                 if "channel error" in error_message.lower():
+                    invalidate_loaded_model(self.settings, model=model)
                     mark_model_failed(model)
+                if "model has crashed" in error_message.lower():
+                    invalidate_loaded_model(self.settings, model=model)
                 continue
 
             content = (
