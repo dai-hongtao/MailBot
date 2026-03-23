@@ -1,0 +1,2 @@
+"""MailBot application package."""
+

@@ -1,0 +1,2 @@
+"""Mail listener package."""
+

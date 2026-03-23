@@ -1,0 +1,2 @@
+"""Mail ingest package."""
+
