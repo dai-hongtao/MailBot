@@ -5,9 +5,11 @@
 !/secrets/README.md
 !/secrets/*.example.json
 
+
 # Runtime data
 /data/
 /storage/
+/docs/
 
 # Python
 /venv/
